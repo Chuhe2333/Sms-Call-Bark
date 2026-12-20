@@ -15,6 +15,7 @@ fi
 
 echo "Last SMS ID: $(cat "$DATA_DIR/last_sms_id" 2>/dev/null || echo 'N/A')"
 echo "Last Call ID: $(cat "$DATA_DIR/last_call_id" 2>/dev/null || echo 'N/A')"
+echo "Battery: $(cat /sys/class/power_supply/battery/capacity 2>/dev/null || echo '?')% ($(cat /sys/class/power_supply/battery/status 2>/dev/null || echo 'unknown'))"
 echo "Device Keys: $(grep -cvE '^[[:space:]]*(#|$)' "$DATA_DIR/device_keys.txt" 2>/dev/null || echo 0)"
 
 echo "Sending test SMS push..."

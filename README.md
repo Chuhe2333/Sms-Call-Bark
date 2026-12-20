@@ -25,6 +25,8 @@
   - 每 2 秒监听 `dumpsys telephony.registry`，来电响铃瞬间即可触发推送。
   - 结合 `call_log` 自动补漏瞬间挂断的未接来电（90 秒内同号码自动去重）。
   - 来电推送自动附加 `"call": 1`，触发 Bark 持续响铃提醒。
+- **低电量提醒（30% / 20% / 10%）**：
+  - 放电时电量跌至 30%、20%、10% 各触发一次 Bark `电量提醒`（充电中不触发，充电或电量回升后自动重置对应档位，避免波动重复刷屏）。
 - **极简 WebUI**：
   - 在模块管理器中打开 WebUI，仅配置 `Device Keys`（一行一个 Key），保存后立即热生效，无需重启设备。
   - 自适应系统浅色 / 深色模式。
@@ -60,11 +62,22 @@
 }
 ```
 
+### 电量提醒
+
+```json
+{
+  "device_keys": ["key1", "key2"],
+  "title": "电量提醒",
+  "body": "当前电量: 20%（低于 20% 提醒）\n设备: UNISOC E5\n时间: 2026-12-20 21:45:00",
+  "level": "timeSensitive"
+}
+```
+
 ---
 
 ## 安装与使用
 
-1. 前往本仓库 [Releases](https://github.com/Chuhe2333/Sms-Call-Bark/releases) 页面下载最新版本的 `Sms-Call-Bark-v*.zip`。
+1. 前往本仓库 [Releases](https://github.com/Chuhe2333/Sms-Call-Bark/releases) 页面下载最新的 `Sms-Call-Bark.zip`。
 2. 在 **KernelSU Manager** / **APatch** / **Magisk** 中刷入模块 ZIP 并重启设备。
 3. 重启后在模块列表中点击 **Sms & Call Bark** 的 **WebUI** 按钮，填入你的 Bark `Device Keys`（每行一个）并点击 **保存配置**。
 4. 可点击模块卡片的 **操作（Action）** 按钮，查看守护进程状态并发送一条测试短信通知。
@@ -75,7 +88,7 @@
 powershell -ExecutionPolicy Bypass -File .\build_zip.ps1
 ```
 
-脚本会自动统一换行符为 Unix LF（无 BOM）并输出可刷入的 `Sms-Call-Bark-v2.0.0.zip`。
+脚本会自动统一换行符为 Unix LF（无 BOM）并输出可刷入的 `Sms-Call-Bark.zip`。
 
 ---
 
@@ -100,6 +113,7 @@ POLL_INTERVAL="15"
 CALL_POLL_INTERVAL="2"
 USE_INOTIFY="1"
 HTTP_TIMEOUT="15"
+BATTERY_THRESHOLDS="30 20 10"
 LOG_MAX_LINES="500"
 ```
 

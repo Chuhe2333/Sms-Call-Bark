@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# KernelSU / APatch / Magisk SMS & Call to Bark Forwarder daemon and single-pass worker
+# KernelSU SMS & Call to Bark Forwarder daemon and single-pass worker
 
 MODDIR="${0%/*}"
 DATA_DIR="/data/adb/sms_call_bark"
@@ -25,6 +25,7 @@ mkdir -p "$DATA_DIR"
 LOG_FILE="$DATA_DIR/service.log"
 SMS_STATE_FILE="$DATA_DIR/last_sms_id"
 CALL_STATE_FILE="$DATA_DIR/last_call_id"
+BATTERY_STATE_FILE="$DATA_DIR/last_battery_alert"
 RING_PUSH_FILE="$DATA_DIR/last_ring_push"
 SMS_LOCK_FILE="$DATA_DIR/sms.lock"
 CALL_LOCK_FILE="$DATA_DIR/call.lock"
@@ -346,6 +347,96 @@ check_missed_calls() {
   ) 9>"$CALL_LOCK_FILE"
 }
 
+# Read battery level (0-100) and charging flag (1=charging/full, 0=discharging)
+read_battery_info() {
+  local cap="" st=""
+  if [ -r /sys/class/power_supply/battery/capacity ]; then
+    cap="$("$BB" tr -cd '0-9' < /sys/class/power_supply/battery/capacity 2>/dev/null)"
+    st="$(cat /sys/class/power_supply/battery/status 2>/dev/null)"
+  fi
+  if [ -z "$cap" ]; then
+    local dump
+    dump="$(dumpsys battery 2>/dev/null)"
+    cap="$(printf '%s\n' "$dump" | "$BB" awk -F': ' '/level:/ {gsub(/[^0-9]/,"",$2); print $2; exit}')"
+    st="$(printf '%s\n' "$dump" | "$BB" awk -F': ' '/status:/ {gsub(/[^0-9]/,"",$2); print $2; exit}')"
+  fi
+  [ -z "$cap" ] && return 1
+  local chg=0
+  case "$st" in
+    Charging|Full|2|5) chg=1 ;;
+  esac
+  printf '%s|%s' "$cap" "$chg"
+}
+
+check_battery() {
+  load_config
+  local thresholds="${BATTERY_THRESHOLDS:-30 20 10}"
+  [ -z "$thresholds" ] && return 0
+
+  local info
+  info="$(read_battery_info)" || return 0
+  local level="${info%%|*}"
+  local charging="${info#*|}"
+
+  local last_alert=100
+  if [ -f "$BATTERY_STATE_FILE" ]; then
+    last_alert="$("$BB" tr -cd '0-9' < "$BATTERY_STATE_FILE" 2>/dev/null)"
+    [ -z "$last_alert" ] && last_alert=100
+  fi
+
+  # Reset triggered thresholds when charging or battery recovers >= 5% above a threshold
+  local reset_target="$last_alert"
+  for t in $thresholds; do
+    if [ "$charging" = "1" ] && [ "$level" -gt "$t" ] && [ "$reset_target" -le "$t" ]; then
+      reset_target=$((t + 1))
+    elif [ "$level" -ge $((t + 5)) ] && [ "$reset_target" -le "$t" ]; then
+      reset_target=$((t + 1))
+    fi
+  done
+  if [ "$reset_target" -gt "$last_alert" ]; then
+    # If above highest threshold, reset cleanly to 100
+    local max_t=0
+    for t in $thresholds; do
+      [ "$t" -gt "$max_t" ] && max_t="$t"
+    done
+    [ "$reset_target" -gt "$max_t" ] && reset_target=100
+    echo "$reset_target" > "$BATTERY_STATE_FILE"
+    last_alert="$reset_target"
+  fi
+
+  # Do not send low-battery alerts while charging
+  [ "$charging" = "1" ] && return 0
+
+  # Find lowest (most urgent) threshold currently reached
+  local hit=""
+  for t in $thresholds; do
+    if [ "$level" -le "$t" ]; then
+      if [ -z "$hit" ] || [ "$t" -lt "$hit" ]; then
+        hit="$t"
+      fi
+    fi
+  done
+
+  [ -z "$hit" ] && return 0
+  [ "$hit" -ge "$last_alert" ] && return 0
+
+  local now_str model body err
+  now_str="$("$BB" date '+%Y-%m-%d %H:%M:%S')"
+  model="$(getprop ro.product.model 2>/dev/null)"
+  body="当前电量: ${level}%（低于 ${hit}% 提醒）"
+  [ -n "$model" ] && body="${body}
+设备: ${model}"
+  body="${body}
+时间: ${now_str}"
+
+  if err="$(sh "$MODDIR/send_bark.sh" "电量提醒" "$body" 0 2>&1)"; then
+    echo "$hit" > "$BATTERY_STATE_FILE"
+    log_msg "Forwarded low battery alert level=${level}% threshold=${hit}%"
+  else
+    log_msg "Failed to forward low battery alert level=${level}%: $err"
+  fi
+}
+
 stop_helpers() {
   for pf in "$INOTIFY_PID_FILE" "$CALL_WATCHER_PID_FILE"; do
     if [ -f "$pf" ]; then
@@ -406,7 +497,7 @@ run_daemon() {
   trap 'stop_helpers; rm -f "$PID_FILE"; exit 0' EXIT INT TERM
 
   load_config
-  log_msg "Daemon v2.0.0 starting (pid=$$)..."
+  log_msg "Daemon starting (pid=$$)..."
 
   local waited=0
   while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$waited" -lt 120 ]; do
@@ -435,6 +526,7 @@ run_daemon() {
 
     run_once
     check_missed_calls
+    check_battery
     load_config
 
     if [ "${USE_INOTIFY:-1}" = "1" ]; then

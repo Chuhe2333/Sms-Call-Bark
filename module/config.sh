@@ -16,5 +16,8 @@ USE_INOTIFY="1"
 # HTTP request timeout in seconds
 HTTP_TIMEOUT="15"
 
+# Low battery alert thresholds (percentage, descending order)
+BATTERY_THRESHOLDS="30 20 10"
+
 # Max lines to keep in service.log
 LOG_MAX_LINES="500"

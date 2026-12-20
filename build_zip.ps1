@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $baseDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $moduleDir = Join-Path $baseDir 'module'
-$outZip = Join-Path $baseDir 'Sms-Call-Bark-v2.0.0.zip'
+$outZip = Join-Path $baseDir 'Sms-Call-Bark.zip'
 
 if (Test-Path $outZip) { Remove-Item -Force $outZip }
 
