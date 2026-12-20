@@ -1,0 +1,2 @@
+# One Bark device_key per line (blank lines and lines starting with # are ignored)
+# Configure your keys via the module WebUI or edit /data/adb/sms_call_bark/device_keys.txt directly.

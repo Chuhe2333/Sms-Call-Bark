@@ -1,0 +1,6 @@
+id=sms_call_bark
+name=Sms & Call Bark
+version=v2.0.0
+versionCode=200
+author=Chuhe
+description=Forward incoming SMS and calls to Bark with multi-device_keys WebUI, timeSensitive level, and call=1 alert.

@@ -1,0 +1,56 @@
+name: Build and Release Module
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read module version
+        id: meta
+        run: |
+          VERSION=$(grep '^version=' module/module.prop | cut -d= -f2 | tr -d '\r')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=Sms-Call-Bark-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Package flashable ZIP
+        run: |
+          cd module
+          find . -type f -name "*.sh" -exec chmod 0755 {} +
+          zip -r "../${{ steps.meta.outputs.zip_name }}" .
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sms-Call-Bark-${{ steps.meta.outputs.version }}
+          path: ${{ steps.meta.outputs.zip_name }}
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.version }}
+          name: Sms & Call Bark ${{ steps.meta.outputs.version }}
+          files: ${{ steps.meta.outputs.zip_name }}
+          body: |
+            ## Sms & Call Bark ${{ steps.meta.outputs.version }}
+
+            - 支持 **短信通知** 与 **来电通知**（来电额外携带 `call: 1` 持续响铃提醒）
+            - 支持多设备 `device_keys` 数组批量推送，推送级别 `level: "timeSensitive"`
+            - 内置极简 WebUI，单独配置 `Device Keys`（一行一个 Key，保存即生效）
+            - 兼容 KernelSU / APatch / Magisk BusyBox 路径
+            - 作者：Chuhe
+          generate_release_notes: false

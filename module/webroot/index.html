@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Sms &amp; Call Bark</title>
+  <style>
+    :root {
+      --bg-light: #f6f7f9;
+      --bg-dark: #121316;
+      --surface-light: #ffffff;
+      --surface-dark: #1c1e24;
+      --text-light: #181a1f;
+      --text-dark: #eceef2;
+      --muted-light: #5c6370;
+      --muted-dark: #9aa2b1;
+      --border-light: #d8dde6;
+      --border-dark: #2f3440;
+      --accent-light: #2563eb;
+      --accent-dark: #60a5fa;
+      --accent-text-light: #ffffff;
+      --accent-text-dark: #0b1220;
+      --ok-light: #15803d;
+      --ok-dark: #4ade80;
+      --err-light: #b91c1c;
+      --err-dark: #f87171;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --accent-text: var(--accent-text-light);
+      --ok: var(--ok-light);
+      --err: var(--err-light);
+
+      color-scheme: light dark;
+      accent-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --accent-text: var(--accent-text-dark);
+        --ok: var(--ok-dark);
+        --err: var(--err-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --err: light-dark(var(--err-light), var(--err-dark));
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    main {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.15rem;
+      font-weight: 650;
+    }
+
+    .hint {
+      margin: 0 0 14px;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .count {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      resize: vertical;
+    }
+
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: var(--accent-text);
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .status {
+      font-size: 0.875rem;
+      min-height: 1.3em;
+    }
+
+    .status.ok {
+      color: var(--ok);
+    }
+
+    .status.err {
+      color: var(--err);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <form id="keys-form" class="card" novalidate>
+      <h1>Sms &amp; Call Bark</h1>
+      <p class="hint">配置 Bark 推送设备密钥（Device Keys），每行填写一个，保存后立即生效，无需重启设备。</p>
+
+      <label for="keys-input">
+        <span>Device Keys</span>
+        <span id="key-count" class="count">当前共 0 个密钥</span>
+      </label>
+      <textarea
+        id="keys-input"
+        name="device_keys"
+        placeholder="请输入 Bark Device Key，每行一个"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+      ></textarea>
+
+      <div class="actions">
+        <button id="save-btn" type="submit">保存配置</button>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    const KEYS_PATH = '/data/adb/sms_call_bark/device_keys.txt';
+    const form = document.getElementById('keys-form');
+    const textarea = document.getElementById('keys-input');
+    const countEl = document.getElementById('key-count');
+    const saveBtn = document.getElementById('save-btn');
+    const statusEl = document.getElementById('status');
+
+    let cbSeq = 0;
+
+    function ksuExec(cmd) {
+      return new Promise((resolve, reject) => {
+        if (typeof window.ksu === 'undefined' || typeof window.ksu.exec !== 'function') {
+          reject(new Error('请在模块管理器 WebUI 中打开此页面'));
+          return;
+        }
+        const cbName = '__ksu_cb_' + (++cbSeq) + '_' + Date.now();
+        window[cbName] = (errno, stdout, stderr) => {
+          delete window[cbName];
+          resolve({ errno: Number(errno), stdout: stdout || '', stderr: stderr || '' });
+        };
+        try {
+          window.ksu.exec(cmd, '{}', cbName);
+        } catch (e) {
+          delete window[cbName];
+          reject(e);
+        }
+      });
+    }
+
+    function parseKeys(raw) {
+      const seen = new Set();
+      const out = [];
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        if (!seen.has(trimmed)) {
+          seen.add(trimmed);
+          out.push(trimmed);
+        }
+      }
+      return out;
+    }
+
+    function updateCount() {
+      const keys = parseKeys(textarea.value);
+      countEl.textContent = '当前共 ' + keys.length + ' 个密钥';
+    }
+
+    function setStatus(msg, type) {
+      statusEl.textContent = msg;
+      statusEl.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    function toBase64Utf8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin);
+    }
+
+    async function loadKeys() {
+      setStatus('正在读取配置...', '');
+      try {
+        const res = await ksuExec(
+          `if [ -f "${KEYS_PATH}" ]; then cat "${KEYS_PATH}"; fi`
+        );
+        if (res.errno !== 0) {
+          setStatus('读取失败：' + (res.stderr || res.errno), 'err');
+          return;
+        }
+        const keys = parseKeys(res.stdout);
+        textarea.value = keys.join('\n');
+        updateCount();
+        setStatus('', '');
+      } catch (e) {
+        setStatus(e.message || '读取失败', 'err');
+      }
+    }
+
+    textarea.addEventListener('input', updateCount);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const keys = parseKeys(textarea.value);
+      const normalized = keys.join('\n') + (keys.length ? '\n' : '');
+      const b64 = toBase64Utf8(normalized);
+
+      saveBtn.disabled = true;
+      setStatus('正在保存...', '');
+      try {
+        const cmd =
+          `if [ "$KSU" = "true" ]; then busybox_path="/data/adb/ksu/bin/busybox"; ` +
+          `elif [ "$APATCH" = "true" ]; then busybox_path="/data/adb/ap/bin/busybox"; ` +
+          `else busybox_path="/data/adb/magisk/busybox"; fi; ` +
+          `[ -x "$busybox_path" ] || for _bb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do [ -x "$_bb" ] && busybox_path="$_bb" && break; done; ` +
+          `mkdir -p /data/adb/sms_call_bark && ` +
+          `printf '%s' '${b64}' | "$busybox_path" base64 -d > "${KEYS_PATH}.tmp" && ` +
+          `mv -f "${KEYS_PATH}.tmp" "${KEYS_PATH}" && ` +
+          `chmod 0600 "${KEYS_PATH}"`;
+        const res = await ksuExec(cmd);
+        if (res.errno !== 0) {
+          setStatus('保存失败：' + (res.stderr || res.errno), 'err');
+        } else {
+          textarea.value = keys.join('\n');
+          updateCount();
+          setStatus('保存成功，当前生效 ' + keys.length + ' 个密钥', 'ok');
+        }
+      } catch (err) {
+        setStatus(err.message || '保存失败', 'err');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    loadKeys();
+  </script>
+</body>
+</html>
