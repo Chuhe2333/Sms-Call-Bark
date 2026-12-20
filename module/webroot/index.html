@@ -100,9 +100,13 @@
     }
 
     .hint {
-      margin: 0 0 14px;
+      margin: 0 0 16px;
       font-size: 0.875rem;
       color: var(--muted);
+    }
+
+    .field {
+      margin-bottom: 16px;
     }
 
     label {
@@ -114,26 +118,32 @@
       font-weight: 600;
     }
 
-    .count {
+    .sub {
       font-size: 0.8rem;
       font-weight: 500;
       color: var(--muted);
     }
 
+    input[type="url"],
     textarea {
       width: 100%;
-      min-height: 220px;
-      padding: 12px;
+      padding: 11px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--bg);
       color: var(--text);
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    textarea {
+      min-height: 200px;
       line-height: 1.6;
       resize: vertical;
     }
 
+    input[type="url"]:focus-visible,
     textarea:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
@@ -143,7 +153,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-top: 14px;
+      margin-top: 4px;
     }
 
     button {
@@ -179,23 +189,42 @@
 </head>
 <body>
   <main>
-    <form id="keys-form" class="card" novalidate>
+    <form id="config-form" class="card" novalidate>
       <h1>Sms &amp; Call Bark</h1>
-      <p class="hint">配置 Bark 推送设备密钥（Device Keys），每行填写一个，保存后立即生效，无需重启设备。</p>
+      <p class="hint">配置 Bark 推送服务器与设备密钥，保存后立即生效，无需重启设备。</p>
 
-      <label for="keys-input">
-        <span>Device Keys</span>
-        <span id="key-count" class="count">当前共 0 个密钥</span>
-      </label>
-      <textarea
-        id="keys-input"
-        name="device_keys"
-        placeholder="请输入 Bark Device Key，每行一个"
-        autocomplete="off"
-        autocapitalize="off"
-        autocorrect="off"
-        spellcheck="false"
-      ></textarea>
+      <div class="field">
+        <label for="server-input">
+          <span>自定义服务器</span>
+          <span class="sub">留空使用默认服务器</span>
+        </label>
+        <input
+          id="server-input"
+          name="server_url"
+          type="url"
+          placeholder="https://api.day.app（留空表示默认服务器）"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+        >
+      </div>
+
+      <div class="field">
+        <label for="keys-input">
+          <span>Device Keys</span>
+          <span id="key-count" class="sub">当前共 0 个密钥</span>
+        </label>
+        <textarea
+          id="keys-input"
+          name="device_keys"
+          placeholder="请输入 Bark Device Key，每行一个"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+        ></textarea>
+      </div>
 
       <div class="actions">
         <button id="save-btn" type="submit">保存配置</button>
@@ -205,8 +234,12 @@
   </main>
 
   <script>
-    const KEYS_PATH = '/data/adb/sms_call_bark/device_keys.txt';
-    const form = document.getElementById('keys-form');
+    const DATA_DIR = '/data/adb/sms_call_bark';
+    const SERVER_PATH = DATA_DIR + '/server_url.txt';
+    const KEYS_PATH = DATA_DIR + '/device_keys.txt';
+
+    const form = document.getElementById('config-form');
+    const serverInput = document.getElementById('server-input');
     const textarea = document.getElementById('keys-input');
     const countEl = document.getElementById('key-count');
     const saveBtn = document.getElementById('save-btn');
@@ -267,17 +300,19 @@
       return btoa(bin);
     }
 
-    async function loadKeys() {
+    async function loadConfig() {
       setStatus('正在读取配置...', '');
       try {
-        const res = await ksuExec(
-          `if [ -f "${KEYS_PATH}" ]; then cat "${KEYS_PATH}"; fi`
-        );
-        if (res.errno !== 0) {
-          setStatus('读取失败：' + (res.stderr || res.errno), 'err');
+        const [serverRes, keysRes] = await Promise.all([
+          ksuExec(`if [ -f "${SERVER_PATH}" ]; then cat "${SERVER_PATH}"; fi`),
+          ksuExec(`if [ -f "${KEYS_PATH}" ]; then cat "${KEYS_PATH}"; fi`)
+        ]);
+        if (serverRes.errno !== 0 || keysRes.errno !== 0) {
+          setStatus('读取失败：' + (serverRes.stderr || keysRes.stderr || serverRes.errno || keysRes.errno), 'err');
           return;
         }
-        const keys = parseKeys(res.stdout);
+        serverInput.value = serverRes.stdout.trim();
+        const keys = parseKeys(keysRes.stdout);
         textarea.value = keys.join('\n');
         updateCount();
         setStatus('', '');
@@ -290,29 +325,47 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const serverUrl = serverInput.value.trim().replace(/\/+$/, '');
+      if (serverUrl && !/^https?:\/\/\S+$/i.test(serverUrl)) {
+        setStatus('服务器地址需以 http:// 或 https:// 开头', 'err');
+        serverInput.focus();
+        return;
+      }
+
       const keys = parseKeys(textarea.value);
-      const normalized = keys.join('\n') + (keys.length ? '\n' : '');
-      const b64 = toBase64Utf8(normalized);
+      const normalizedKeys = keys.join('\n') + (keys.length ? '\n' : '');
+      const keysB64 = toBase64Utf8(normalizedKeys);
+      const serverB64 = toBase64Utf8(serverUrl ? serverUrl + '\n' : '');
 
       saveBtn.disabled = true;
       setStatus('正在保存...', '');
       try {
-        const cmd =
+        const bbDetect =
           `if [ "$KSU" = "true" ]; then busybox_path="/data/adb/ksu/bin/busybox"; ` +
           `elif [ "$APATCH" = "true" ]; then busybox_path="/data/adb/ap/bin/busybox"; ` +
           `else busybox_path="/data/adb/magisk/busybox"; fi; ` +
-          `[ -x "$busybox_path" ] || for _bb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do [ -x "$_bb" ] && busybox_path="$_bb" && break; done; ` +
-          `mkdir -p /data/adb/sms_call_bark && ` +
-          `printf '%s' '${b64}' | "$busybox_path" base64 -d > "${KEYS_PATH}.tmp" && ` +
+          `[ -x "$busybox_path" ] || for _bb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do [ -x "$_bb" ] && busybox_path="$_bb" && break; done`;
+
+        const serverCmd = serverUrl
+          ? `printf '%s' '${serverB64}' | "$busybox_path" base64 -d > "${SERVER_PATH}.tmp" && mv -f "${SERVER_PATH}.tmp" "${SERVER_PATH}" && chmod 0600 "${SERVER_PATH}"`
+          : `rm -f "${SERVER_PATH}"`;
+
+        const cmd =
+          `${bbDetect}; mkdir -p "${DATA_DIR}" && ` +
+          `${serverCmd} && ` +
+          `printf '%s' '${keysB64}' | "$busybox_path" base64 -d > "${KEYS_PATH}.tmp" && ` +
           `mv -f "${KEYS_PATH}.tmp" "${KEYS_PATH}" && ` +
           `chmod 0600 "${KEYS_PATH}"`;
+
         const res = await ksuExec(cmd);
         if (res.errno !== 0) {
           setStatus('保存失败：' + (res.stderr || res.errno), 'err');
         } else {
+          serverInput.value = serverUrl;
           textarea.value = keys.join('\n');
           updateCount();
-          setStatus('保存成功，当前生效 ' + keys.length + ' 个密钥', 'ok');
+          const srvLabel = serverUrl ? '自定义服务器' : '默认服务器';
+          setStatus('保存成功（' + srvLabel + '，共 ' + keys.length + ' 个密钥）', 'ok');
         }
       } catch (err) {
         setStatus(err.message || '保存失败', 'err');
@@ -321,7 +374,7 @@
       }
     });
 
-    loadKeys();
+    loadConfig();
   </script>
 </body>
 </html>

@@ -32,6 +32,19 @@ mkdir -p "$DATA_DIR"
 [ -f "$MODDIR/config.sh" ] && . "$MODDIR/config.sh"
 [ -f "$DATA_DIR/config.sh" ] && . "$DATA_DIR/config.sh"
 
+# Optional custom Bark server URL configured via WebUI (blank = default server)
+SERVER_FILE="$DATA_DIR/server_url.txt"
+if [ -f "$SERVER_FILE" ]; then
+  CUSTOM_URL="$("$BB" sed -n '1p' "$SERVER_FILE" 2>/dev/null | "$BB" tr -d '\r' | "$BB" sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s#/*$##')"
+  if [ -n "$CUSTOM_URL" ]; then
+    case "$CUSTOM_URL" in
+      */push) BARK_URL="$CUSTOM_URL" ;;
+      *)      BARK_URL="${CUSTOM_URL}/push" ;;
+    esac
+  fi
+fi
+[ -z "$BARK_URL" ] && BARK_URL="https://api.day.app/push"
+
 TITLE="$1"
 BODY="$2"
 IS_CALL="${3:-0}"

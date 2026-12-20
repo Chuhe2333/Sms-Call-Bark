@@ -28,7 +28,7 @@
 - **低电量提醒（30% / 20% / 10%）**：
   - 放电时电量跌至 30%、20%、10% 各触发一次 Bark `电量提醒`（充电中不触发，充电或电量回升后自动重置对应档位，避免波动重复刷屏）。
 - **极简 WebUI**：
-  - 在模块管理器中打开 WebUI，仅配置 `Device Keys`（一行一个 Key），保存后立即热生效，无需重启设备。
+  - 在模块管理器中打开 WebUI，支持配置**自定义服务器**（留空使用默认 `https://api.day.app`）与 `Device Keys`（一行一个 Key），保存后立即热生效，无需重启设备。
   - 自适应系统浅色 / 深色模式。
 - **持久化配置**：
   - 配置与运行状态均保存在 `/data/adb/sms_call_bark/`，模块升级重刷不会覆盖已有配置。
@@ -98,6 +98,7 @@ powershell -ExecutionPolicy Bypass -File .\build_zip.ps1
 
 | 文件路径 | 说明 |
 | :--- | :--- |
+| `/data/adb/sms_call_bark/server_url.txt` | 自定义 Bark 服务器地址（通过 WebUI 配置，留空表示默认服务器） |
 | `/data/adb/sms_call_bark/device_keys.txt` | Bark 设备密钥列表，一行一个（推荐通过 WebUI 编辑，修改立即生效） |
 | `/data/adb/sms_call_bark/config.sh` | Bark 接口地址、推送级别、轮询间隔、超时与日志上限配置 |
 | `/data/adb/sms_call_bark/service.log` | 模块运行与转发日志（自动保留最近 500 行） |
