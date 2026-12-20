@@ -421,7 +421,7 @@ check_battery() {
   [ "$hit" -ge "$last_alert" ] && return 0
 
   local body err
-  body="当前电量: ${level}%（低于 ${hit}% 提醒）"
+  body="当前电量: ${level}%"
 
   if err="$(sh "$MODDIR/send_bark.sh" "电量提醒" "$body" 0 2>&1)"; then
     echo "$hit" > "$BATTERY_STATE_FILE"
