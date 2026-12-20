@@ -68,7 +68,7 @@
 {
   "device_keys": ["key1", "key2"],
   "title": "电量提醒",
-  "body": "当前电量: 20%（低于 20% 提醒）\n设备: UNISOC E5\n时间: 2026-12-20 21:45:00",
+  "body": "当前电量: 20%（低于 20% 提醒）",
   "level": "timeSensitive"
 }
 ```

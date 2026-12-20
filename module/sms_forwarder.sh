@@ -420,14 +420,8 @@ check_battery() {
   [ -z "$hit" ] && return 0
   [ "$hit" -ge "$last_alert" ] && return 0
 
-  local now_str model body err
-  now_str="$("$BB" date '+%Y-%m-%d %H:%M:%S')"
-  model="$(getprop ro.product.model 2>/dev/null)"
+  local body err
   body="当前电量: ${level}%（低于 ${hit}% 提醒）"
-  [ -n "$model" ] && body="${body}
-设备: ${model}"
-  body="${body}
-时间: ${now_str}"
 
   if err="$(sh "$MODDIR/send_bark.sh" "电量提醒" "$body" 0 2>&1)"; then
     echo "$hit" > "$BATTERY_STATE_FILE"
