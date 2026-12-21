@@ -1,4 +1,14 @@
+<div align="center">
+
+<img src="assets/icon.png" alt="Sms & Call Bark" width="128" />
+
 # Sms & Call Bark
+
+**兼容 KernelSU / APatch / Magisk 的 Android 短信、来电与低电量 Bark 推送模块**
+
+</div>
+
+---
 
 轻量级 Android Root 模块，兼容 **KernelSU / APatch / Magisk**，在后台实时监听设备收到的**短信**与**来电**并通过 [Bark](https://github.com/Finb/Bark) 推送至一个或多个设备。
 

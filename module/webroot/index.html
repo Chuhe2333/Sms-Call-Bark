@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Sms &amp; Call Bark</title>
+  <link rel="icon" type="image/png" href="./icon.png">
   <style>
     :root {
       --bg-light: #f6f7f9;
@@ -93,15 +94,30 @@
       padding: 18px;
     }
 
-    h1 {
-      margin: 0 0 6px;
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-meta h1 {
+      margin: 0 0 2px;
       font-size: 1.15rem;
       font-weight: 650;
     }
 
-    .hint {
-      margin: 0 0 16px;
-      font-size: 0.875rem;
+    .brand-meta .hint {
+      margin: 0;
+      font-size: 0.85rem;
       color: var(--muted);
     }
 
@@ -190,8 +206,13 @@
 <body>
   <main>
     <form id="config-form" class="card" novalidate>
-      <h1>Sms &amp; Call Bark</h1>
-      <p class="hint">配置 Bark 推送服务器与设备密钥，保存后立即生效，无需重启设备。</p>
+      <div class="brand-header">
+        <img class="brand-icon" src="./icon.png" alt="Sms &amp; Call Bark">
+        <div class="brand-meta">
+          <h1>Sms &amp; Call Bark</h1>
+          <p class="hint">配置 Bark 推送服务器与设备密钥，保存后立即生效，无需重启设备。</p>
+        </div>
+      </div>
 
       <div class="field">
         <label for="server-input">
