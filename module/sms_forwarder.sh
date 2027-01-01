@@ -431,22 +431,58 @@ check_battery() {
   fi
 }
 
+is_pid_match() {
+  local pid="$1"
+  local pat1="$2"
+  local pat2="$3"
+  [ -n "$pid" ] || return 1
+  case "$pid" in
+    *[!0-9]*) return 1 ;;
+  esac
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  local cmdline
+  cmdline="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+  [ -n "$cmdline" ] || return 1
+  case "$cmdline" in
+    *"$pat1"*)
+      if [ -n "$pat2" ]; then
+        case "$cmdline" in
+          *"$pat2"*) return 0 ;;
+          *) return 1 ;;
+        esac
+      fi
+      return 0
+      ;;
+    *) return 1 ;;
+  esac
+}
+
 stop_helpers() {
-  for pf in "$INOTIFY_PID_FILE" "$CALL_WATCHER_PID_FILE"; do
-    if [ -f "$pf" ]; then
-      local hpid
-      hpid="$(cat "$pf" 2>/dev/null)"
-      [ -n "$hpid" ] && kill "$hpid" 2>/dev/null
-      rm -f "$pf"
+  if [ -f "$INOTIFY_PID_FILE" ]; then
+    local ipid
+    ipid="$(cat "$INOTIFY_PID_FILE" 2>/dev/null)"
+    if is_pid_match "$ipid" "inotifyd" "inotify_handler.sh"; then
+      kill "$ipid" 2>/dev/null
     fi
-  done
+    rm -f "$INOTIFY_PID_FILE"
+  fi
+  if [ -f "$CALL_WATCHER_PID_FILE" ]; then
+    local cpid
+    cpid="$(cat "$CALL_WATCHER_PID_FILE" 2>/dev/null)"
+    if is_pid_match "$cpid" "sms_forwarder.sh" "--call-watcher"; then
+      kill "$cpid" 2>/dev/null
+    fi
+    rm -f "$CALL_WATCHER_PID_FILE"
+  fi
 }
 
 start_inotify() {
   if [ -f "$INOTIFY_PID_FILE" ]; then
     local ipid
     ipid="$(cat "$INOTIFY_PID_FILE" 2>/dev/null)"
-    [ -n "$ipid" ] && kill "$ipid" 2>/dev/null
+    if is_pid_match "$ipid" "inotifyd" "inotify_handler.sh"; then
+      kill "$ipid" 2>/dev/null
+    fi
     rm -f "$INOTIFY_PID_FILE"
   fi
   [ "${USE_INOTIFY:-1}" != "1" ] && return
@@ -471,9 +507,10 @@ start_call_watcher() {
   if [ -f "$CALL_WATCHER_PID_FILE" ]; then
     local cpid
     cpid="$(cat "$CALL_WATCHER_PID_FILE" 2>/dev/null)"
-    if [ -n "$cpid" ] && [ -d "/proc/$cpid" ]; then
+    if is_pid_match "$cpid" "sms_forwarder.sh" "--call-watcher"; then
       return
     fi
+    rm -f "$CALL_WATCHER_PID_FILE"
   fi
   sh "$MODDIR/sms_forwarder.sh" --call-watcher >/dev/null 2>&1 &
   echo "$!" > "$CALL_WATCHER_PID_FILE"
@@ -483,9 +520,10 @@ run_daemon() {
   if [ -f "$PID_FILE" ]; then
     local old_pid
     old_pid="$(cat "$PID_FILE" 2>/dev/null)"
-    if [ -n "$old_pid" ] && [ -d "/proc/$old_pid" ]; then
+    if [ "$old_pid" != "$$" ] && is_pid_match "$old_pid" "sms_forwarder.sh" "--daemon"; then
       exit 0
     fi
+    rm -f "$PID_FILE"
   fi
   echo "$$" > "$PID_FILE"
   trap 'stop_helpers; rm -f "$PID_FILE"; exit 0' EXIT INT TERM
@@ -526,7 +564,7 @@ run_daemon() {
     if [ "${USE_INOTIFY:-1}" = "1" ]; then
       local ipid=""
       [ -f "$INOTIFY_PID_FILE" ] && ipid="$(cat "$INOTIFY_PID_FILE" 2>/dev/null)"
-      if [ -z "$ipid" ] || [ ! -d "/proc/$ipid" ]; then
+      if ! is_pid_match "$ipid" "inotifyd" "inotify_handler.sh"; then
         start_inotify
       fi
     fi
